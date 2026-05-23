@@ -1,0 +1,249 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                String    @id @default(uuid())
+  walletAddress     String    @unique
+  username          String    @unique
+  passwordHash      String
+  firstName         String
+  lastName          String
+  email             String?   @unique
+  phone             String?   @unique
+  avatarUrl         String?
+  creditBalance     Decimal   @default(0) @db.Decimal(12, 2)
+  termsAcceptedAt   DateTime
+  termsAcceptedIp   String
+  isBanned          Boolean   @default(false)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  projects          Project[]
+  pages             Page[]
+  createdTokens     DesignToken[]       @relation("creator")
+  heldTokens        DesignToken[]       @relation("rightsHolder")
+  licenses          UserLicense[]
+  buyTransactions   Transaction[]       @relation("buyer")
+  sellTransactions  Transaction[]       @relation("seller")
+  listings          Listing[]
+  creditLedger      CreditLedger[]
+  transfersFrom     RightsTransferLog[] @relation("fromUser")
+  transfersTo       RightsTransferLog[] @relation("toUser")
+
+  @@map("users")
+}
+
+model Project {
+  id          String    @id @default(uuid())
+  userId      String
+  title       String
+  description String?
+  pageCount   Int       @default(0)
+  isPublished Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pages       Page[]
+  tokens      DesignToken[]
+
+  @@map("projects")
+}
+
+model Page {
+  id                String    @id @default(uuid())
+  userId            String
+  projectId         String?
+  title             String
+  canvasWidth       Int
+  canvasHeight      Int
+  canvasJson        Json?
+  htmlOutput        String?
+  cssOutput         String?
+  jsOutput          String?
+  thumbnailUrl      String?
+  thumbnailCleanUrl String?
+  svgSourceS3Key    String?
+  isPublished       Boolean   @default(false)
+  pageOrder         Int       @default(0)
+  sortIndex         Int       @default(0)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  deletedAt         DateTime?
+
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project          Project?         @relation(fields: [projectId], references: [id])
+  token            DesignToken?
+  behavioralLogs   BehavioralLog[]
+  versions         VersionHistory[]
+
+  @@map("pages")
+}
+
+model BehavioralLog {
+  id                 String   @id @default(uuid())
+  pageId             String
+  userId             String
+  sessionId          String
+  totalTimeMs        Int
+  strokeCount        Int
+  undoCount          Int      @default(0)
+  velocityVariance   Decimal  @db.Decimal(6, 4)
+  avgVelocity        Decimal  @db.Decimal(8, 2)
+  hesitationEvents   Int      @default(0)
+  eventBlob          Bytes?
+  humanBadgeEligible Boolean  @default(false)
+  aiFlag             Boolean  @default(false)
+  createdAt          DateTime @default(now())
+
+  page               Page     @relation(fields: [pageId], references: [id])
+
+  @@map("behavioral_logs")
+}
+
+model DesignToken {
+  tokenId          String    @id @default(uuid())
+  pageId           String    @unique
+  projectId        String?
+  creatorId        String
+  rightsHolderId   String
+  contentHash      String
+  humanVerified    Boolean   @default(false)
+  mintedAt         DateTime  @default(now())
+  nftContract      String?
+  nftTokenId       String?
+  nftTxHash        String?
+  ipfsMetadataUri  String?
+  nftMintedAt      DateTime?
+
+  page             Page                @relation(fields: [pageId], references: [id])
+  project          Project?            @relation(fields: [projectId], references: [id])
+  creator          User                @relation("creator", fields: [creatorId], references: [id])
+  rightsHolder     User                @relation("rightsHolder", fields: [rightsHolderId], references: [id])
+  licenses         UserLicense[]
+  listings         Listing[]
+  transfersFrom    RightsTransferLog[] @relation("tokenTransfers")
+
+  @@map("design_tokens")
+}
+
+model RightsTransferLog {
+  id             String   @id @default(uuid())
+  tokenId        String
+  fromUserId     String
+  toUserId       String
+  licenseTier    Int
+  saleAmount     Decimal  @db.Decimal(12, 2)
+  platformFee    Decimal  @db.Decimal(12, 2)
+  royaltyAmount  Decimal  @db.Decimal(12, 2)
+  sellerNet      Decimal  @db.Decimal(12, 2)
+  blockchainTx   String?
+  transferredAt  DateTime @default(now())
+
+  token          DesignToken @relation("tokenTransfers", fields: [tokenId], references: [tokenId])
+  fromUser       User        @relation("fromUser", fields: [fromUserId], references: [id])
+  toUser         User        @relation("toUser", fields: [toUserId], references: [id])
+
+  @@map("rights_transfer_log")
+}
+
+model UserLicense {
+  id            String    @id @default(uuid())
+  userId        String
+  tokenId       String
+  tier          Int
+  transactionId String
+  grantedAt     DateTime  @default(now())
+  revokedAt     DateTime?
+
+  user          User        @relation(fields: [userId], references: [id])
+  token         DesignToken @relation(fields: [tokenId], references: [tokenId])
+  transaction   Transaction @relation(fields: [transactionId], references: [id])
+
+  @@map("user_licenses")
+}
+
+model Listing {
+  id          String    @id @default(uuid())
+  tokenId     String
+  sellerId    String
+  licenseTier Int
+  price       Decimal   @db.Decimal(12, 2)
+  status      String    @default("active")
+  expiresAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  token       DesignToken  @relation(fields: [tokenId], references: [tokenId])
+  seller      User         @relation(fields: [sellerId], references: [id])
+  transaction Transaction?
+
+  @@map("listings")
+}
+
+model Transaction {
+  id          String    @id @default(uuid())
+  listingId   String    @unique
+  buyerId     String
+  sellerId    String
+  amount      Decimal   @db.Decimal(12, 2)
+  platformFee Decimal   @db.Decimal(12, 2)
+  royalty     Decimal   @db.Decimal(12, 2)
+  sellerNet   Decimal   @db.Decimal(12, 2)
+  status      String    @default("pending")
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  listing     Listing       @relation(fields: [listingId], references: [id])
+  buyer       User          @relation("buyer", fields: [buyerId], references: [id])
+  seller      User          @relation("seller", fields: [sellerId], references: [id])
+  licenses    UserLicense[]
+
+  @@map("transactions")
+}
+
+model VersionHistory {
+  id           String   @id @default(uuid())
+  pageId       String
+  userId       String
+  versionNum   Int
+  canvasJson   Json
+  thumbnailUrl String?
+  label        String?
+  createdAt    DateTime @default(now())
+
+  page         Page     @relation(fields: [pageId], references: [id])
+
+  @@map("version_history")
+}
+
+model AuthNonce {
+  id            String   @id @default(uuid())
+  walletAddress String
+  nonce         String
+  type          String   @default("login")
+  used          Boolean  @default(false)
+  expiresAt     DateTime
+  createdAt     DateTime @default(now())
+
+  @@map("auth_nonces")
+}
+
+model CreditLedger {
+  id        String   @id @default(uuid())
+  userId    String
+  amount    Decimal  @db.Decimal(12, 2)
+  type      String
+  refId     String?
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@map("credit_ledger")
+}
