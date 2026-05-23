@@ -1,1 +1,16 @@
- 
+ import { Router } from 'express';
+import { pagesController } from '../controllers/pages.controller.js';
+import { authenticate } from '../middleware/auth.middleware.js';
+
+const router = Router();
+
+// All page routes require authentication
+router.use(authenticate);
+
+router.get('/', pagesController.listPages);
+router.post('/', pagesController.createPage);
+router.get('/:id', pagesController.getPage);
+router.put('/:id', pagesController.savePage);
+router.delete('/:id', pagesController.deletePage);
+
+export { router as pageRoutes };

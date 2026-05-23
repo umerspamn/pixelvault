@@ -5,6 +5,7 @@ import { generalLimiter } from './middleware/rateLimiter.middleware.js';
 import { requestId } from './middleware/requestId.middleware.js';
 import { errorHandler } from './middleware/errorHandler.middleware.js';
 import { authRoutes } from './routes/auth.routes.js';
+import { pageRoutes } from './routes/pages.routes.js';
 
 export function createApp(): express.Application {
   const app = express();
@@ -16,7 +17,7 @@ export function createApp(): express.Application {
       origin:
         process.env['NODE_ENV'] === 'production'
           ? process.env['APP_URL']
-          : ['http://localhost:5173', 'http://localhost:4173'],
+          : ['http://localhost:5173', 'http://localhost:5174', 'http://localhost:5175', 'http://localhost:4173'],
       credentials: true,
       methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
       allowedHeaders: ['Content-Type', 'Authorization'],
@@ -39,6 +40,7 @@ export function createApp(): express.Application {
 
   console.log('[app] mounting auth routes');
   app.use('/auth', authRoutes);
+  app.use('/pages', pageRoutes);
   console.log('[app] auth routes mounted');
 
   app.use(errorHandler);

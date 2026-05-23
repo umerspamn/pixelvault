@@ -1,6 +1,6 @@
- import { useState } from 'react';
+import { useState } from 'react';
 import { useAuthStore } from '../../store/authStore.js';
-import { api } from '../../utils/api.js';
+import { api, setAuthToken } from '../../utils/api.js';
 import type { AuthUser, UsernameStatus } from '@pixelvault/shared';
 
 interface Props {
@@ -27,7 +27,6 @@ export function RegistrationForm({ onSuccess, onLogin }: Props) {
     setForm((prev) => ({ ...prev, [field]: value }));
   }
 
-  // Debounced username check
   let usernameTimer: ReturnType<typeof setTimeout>;
   function handleUsernameChange(value: string) {
     updateField('username', value);
@@ -76,14 +75,18 @@ export function RegistrationForm({ onSuccess, onLogin }: Props) {
     setIsLoading(true);
 
     try {
-      const data = await api.post<{ user: AuthUser }>('/auth/register', {
-        walletAddress: form.walletAddress,
-        username: form.username,
-        password: form.password,
-        firstName: form.firstName,
-        lastName: form.lastName,
-        email: form.email || undefined,
-      });
+      const data = await api.post<{ user: AuthUser; token: string }>(
+        '/auth/register',
+        {
+          walletAddress: form.walletAddress,
+          username: form.username,
+          password: form.password,
+          firstName: form.firstName,
+          lastName: form.lastName,
+          email: form.email || undefined,
+        }
+      );
+      setAuthToken(data.token);
       setUser(data.user);
       onSuccess();
     } catch (err) {

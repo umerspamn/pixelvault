@@ -1,6 +1,6 @@
- import { useState } from 'react';
+import { useState } from 'react';
 import { useAuthStore } from '../../store/authStore.js';
-import { api } from '../../utils/api.js';
+import { api, setAuthToken } from '../../utils/api.js';
 import type { AuthUser } from '@pixelvault/shared';
 
 interface Props {
@@ -19,15 +19,17 @@ export function LoginForm({ onSuccess, onRegister }: Props) {
       setError('Please fill in all fields');
       return;
     }
-
     setIsLoading(true);
     setError(null);
-
     try {
-      const data = await api.post<{ user: AuthUser }>('/auth/login', {
-        walletAddress,
-        password,
-      });
+      const data = await api.post<{ user: AuthUser; token: string }>(
+        '/auth/login',
+        { walletAddress, password }
+      );
+      console.log('[login] response:', data);
+      console.log('[login] token:', data.token);
+      setAuthToken(data.token);
+      console.log('[login] saved:', sessionStorage.getItem('pv_token'));
       setUser(data.user);
       onSuccess();
     } catch (err) {
@@ -42,9 +44,7 @@ export function LoginForm({ onSuccess, onRegister }: Props) {
       <h2 style={styles.title}>
         Sign in to Pixel<span style={{ color: '#c9a84c' }}>Vault</span>
       </h2>
-
       {error && <div style={styles.error}>{error}</div>}
-
       <div style={styles.field}>
         <label style={styles.label}>Wallet Address</label>
         <input
@@ -55,7 +55,6 @@ export function LoginForm({ onSuccess, onRegister }: Props) {
           onChange={(e) => setWalletAddress(e.target.value)}
         />
       </div>
-
       <div style={styles.field}>
         <label style={styles.label}>Password</label>
         <input
@@ -67,7 +66,6 @@ export function LoginForm({ onSuccess, onRegister }: Props) {
           onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
         />
       </div>
-
       <button
         style={isLoading ? styles.buttonDisabled : styles.button}
         onClick={handleLogin}
@@ -75,7 +73,6 @@ export function LoginForm({ onSuccess, onRegister }: Props) {
       >
         {isLoading ? 'Signing in...' : 'Sign In'}
       </button>
-
       <p style={styles.link}>
         No account?{' '}
         <span style={styles.linkText} onClick={onRegister}>
