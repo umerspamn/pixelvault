@@ -4,8 +4,9 @@ import { LoginForm } from './components/auth/LoginForm.js';
 import { RegistrationForm } from './components/auth/RegistrationForm.js';
 import { CanvasEditor } from './components/canvas/CanvasEditor.js';
 import DashboardPage from './pages/DashboardPage.js';
+import MarketplacePage from './pages/marketplace/MarketplacePage.js';
 
-type View = 'login' | 'register' | 'dashboard' | 'canvas';
+type View = 'login' | 'register' | 'dashboard' | 'canvas' | 'marketplace';
 
 export default function App() {
   const { user } = useAuthStore();
@@ -48,9 +49,23 @@ export default function App() {
     );
   }
 
-  if (user || view === 'dashboard') {
-    return <DashboardPage onOpenCanvas={openCanvas} />;
-  }
+  if (view === 'marketplace') {
+  return (
+    <MarketplacePage
+      onBack={() => setView('dashboard')}
+      onOpenCanvas={openCanvas}
+    />
+  );
+}
+
+if (user || view === 'dashboard') {
+  return (
+    <DashboardPage
+      onOpenCanvas={openCanvas}
+      onMarketplace={() => setView('marketplace')}
+    />
+  );
+}
 
   return (
     <div style={styles.page}>

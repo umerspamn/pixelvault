@@ -8,7 +8,8 @@ import { authRoutes } from './routes/auth.routes.js';
 import { pageRoutes } from './routes/pages.routes.js';
 import { tokenRoutes } from './routes/tokens.routes.js';
 import { assetRoutes } from './routes/assets.routes.js';
-
+import { marketplaceRoutes } from './routes/marketplace.routes.js';
+import { projectRoutes } from './routes/projects.routes.js';
 export function createApp(): express.Application {
   const app = express();
 
@@ -45,6 +46,8 @@ export function createApp(): express.Application {
   app.use('/pages', pageRoutes);
   app.use('/tokens', tokenRoutes);
   app.use('/assets', assetRoutes);
+  app.use('/marketplace', marketplaceRoutes);
+  app.use('/projects', projectRoutes);
   console.log('[app] auth routes mounted');
 
   app.use(errorHandler);

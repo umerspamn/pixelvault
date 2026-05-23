@@ -3,6 +3,7 @@ import { useHistoryStore } from '../../store/historyStore.js';
 import { useToolStore } from '../../store/toolStore.js';
 import { useElementStore } from '../../store/elementStore.js';
 import { CanvasSurface } from './CanvasSurface.js';
+import { PageLinksPanel } from './PageLinksPanel.js';
 import { offlineSyncManager } from '../../utils/offlineSyncManager.js';
 import { api } from '../../utils/api.js';
 import type { ToolType } from '@pixelvault/shared';
@@ -12,6 +13,8 @@ import { behavioralLogger } from '../../utils/behavioralLogger.js';
 interface Props {
   pageId: string;
   pageTitle: string;
+  projectId?: string;
+  onPageSwitch?: (pageId: string, pageTitle: string) => void;
 }
 
 const TOOLS: { id: ToolType | 'pointer'; label: string; title: string }[] = [
@@ -25,17 +28,12 @@ const TOOLS: { id: ToolType | 'pointer'; label: string; title: string }[] = [
 ];
 
 const FONTS = [
-  'sans-serif',
-  'serif',
-  'monospace',
-  'Georgia',
-  'Arial',
-  'Verdana',
-  'Courier New',
-  'Times New Roman',
+  'sans-serif', 'serif', 'monospace',
+  'Georgia', 'Arial', 'Verdana',
+  'Courier New', 'Times New Roman',
 ];
 
-export function CanvasEditor({ pageId, pageTitle }: Props) {
+export function CanvasEditor({ pageId, pageTitle, projectId, onPageSwitch }: Props) {
   const { activeTool, setTool, fillColor, setFillColor,
           strokeColor, setStrokeColor, strokeWidth,
           setStrokeWidth, fontSize, setFontSize } = useToolStore();
@@ -48,27 +46,13 @@ export function CanvasEditor({ pageId, pageTitle }: Props) {
   const [isPublishing, setIsPublishing] = useState(false);
   const [publishResult, setPublishResult] = useState<string | null>(null);
   const [title, setTitle] = useState(pageTitle);
-  async function handleTitleChange(newTitle: string) {
-  setTitle(newTitle);
-  try {
-    await api.put(`/pages/${pageId}`, {
-      canvasJson: serialise(),
-      title: newTitle,
-    });
-  } catch {
-    // ignore
-  }
-}
   const [activePseudoTool, setActivePseudoTool] = useState<'pointer' | ToolType>('pointer');
-
-  // Text formatting state
   const [fontFamily, setFontFamily] = useState('sans-serif');
   const [isBold, setIsBold] = useState(false);
   const [isItalic, setIsItalic] = useState(false);
+  const [showPages, setShowPages] = useState(false);
 
   const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Drag state
   const isDragging = useRef(false);
   const dragStartPos = useRef({ x: 0, y: 0 });
   const dragElementStart = useRef({ x: 0, y: 0 });
@@ -76,6 +60,7 @@ export function CanvasEditor({ pageId, pageTitle }: Props) {
   useEffect(() => {
     reset();
     behavioralLogger.reset();
+    setTitle(pageTitle);
 
     async function loadPage() {
       try {
@@ -116,10 +101,21 @@ export function CanvasEditor({ pageId, pageTitle }: Props) {
     return () => { if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current); };
   }, [isDirty, pageId, title, serialise, setDirty]);
 
+  async function handleTitleChange(newTitle: string) {
+    setTitle(newTitle);
+    try {
+      await api.put(`/pages/${pageId}`, {
+        canvasJson: serialise(),
+        title: newTitle,
+      });
+    } catch {
+      // ignore
+    }
+  }
+
   function handleToolClick(toolId: string) {
     if (toolId === 'pointer') {
       setActivePseudoTool('pointer');
-      // Don't change the actual drawing tool
     } else {
       setActivePseudoTool(toolId as ToolType);
       setTool(toolId as ToolType);
@@ -133,7 +129,6 @@ export function CanvasEditor({ pageId, pageTitle }: Props) {
     const el = elements.find(el => el.id === elementId);
     if (!el) return;
 
-    // Update text formatting panel when text is selected
     if (el.type === 'text') {
       setFontFamily(el.fontFamily);
       setIsBold(el.fontWeight === 'bold' || el.fontWeight === '700');
@@ -164,7 +159,6 @@ export function CanvasEditor({ pageId, pageTitle }: Props) {
     window.addEventListener('pointerup', onUp);
   }, [elements, selectElement, updateElement]);
 
-  // Apply text formatting to selected text element
   function applyTextFormat(patch: Record<string, unknown>) {
     if (!selectedId) return;
     const el = elements.find(e => e.id === selectedId);
@@ -228,15 +222,24 @@ export function CanvasEditor({ pageId, pageTitle }: Props) {
           Pixel<span style={{ color: '#c9a84c' }}>Vault</span>
         </span>
 
-       <input
-  style={styles.titleInput}
-  value={title}
-  onChange={(e) => setTitle(e.target.value)}
-  onBlur={(e) => handleTitleChange(e.target.value)}
-  onKeyDown={(e) => {
-    if (e.key === 'Enter') handleTitleChange(title);
-  }}
-/>
+        {/* Pages panel toggle — only for project pages */}
+        {projectId && (
+          <button
+            style={showPages ? styles.toolBtnActive : styles.toolBtn}
+            onClick={() => setShowPages(!showPages)}
+            title="Pages"
+          >
+            ☰ Pages
+          </button>
+        )}
+
+        <input
+          style={styles.titleInput}
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          onBlur={(e) => handleTitleChange(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') handleTitleChange(title); }}
+        />
 
         {/* Tools */}
         <div style={styles.toolGroup}>
@@ -269,38 +272,25 @@ export function CanvasEditor({ pageId, pageTitle }: Props) {
             style={styles.numberInput} />
         </div>
 
-        {/* Text formatting — only shown when text tool active or text selected */}
+        {/* Text formatting */}
         {(activePseudoTool === 'text' || isTextSelected) && (
           <div style={styles.toolGroup}>
-            <select
-              value={fontFamily}
+            <select value={fontFamily}
               onChange={(e) => handleFontChange(e.target.value)}
-              style={styles.select}
-            >
-              {FONTS.map(f => (
-                <option key={f} value={f}>{f}</option>
-              ))}
+              style={styles.select}>
+              {FONTS.map(f => <option key={f} value={f}>{f}</option>)}
             </select>
-            <input
-              type="number"
-              value={fontSize}
-              min={8} max={200}
+            <input type="number" value={fontSize} min={8} max={200}
               onChange={(e) => handleFontSizeChange(Number(e.target.value))}
-              style={styles.numberInput}
-              title="Font size"
-            />
+              style={styles.numberInput} title="Font size" />
             <button
               style={isBold ? styles.toolBtnActive : styles.toolBtn}
-              onClick={handleBoldToggle}
-              title="Bold"
-            >
+              onClick={handleBoldToggle} title="Bold">
               <strong>B</strong>
             </button>
             <button
               style={isItalic ? styles.toolBtnActive : styles.toolBtn}
-              onClick={handleItalicToggle}
-              title="Italic"
-            >
+              onClick={handleItalicToggle} title="Italic">
               <em>I</em>
             </button>
           </div>
@@ -338,7 +328,8 @@ export function CanvasEditor({ pageId, pageTitle }: Props) {
         )}
 
         <span style={{ ...styles.saveStatus, color: getSaveStatusColor() }}>
-          ● {saveStatus === 'saving' ? 'Saving...' : saveStatus === 'unsaved' ? 'Unsaved' : 'Saved'}
+          ● {saveStatus === 'saving' ? 'Saving...' :
+             saveStatus === 'unsaved' ? 'Unsaved' : 'Saved'}
         </span>
 
         <span style={styles.count}>
@@ -357,6 +348,19 @@ export function CanvasEditor({ pageId, pageTitle }: Props) {
           />
         </div>
       </div>
+
+      {/* Pages panel */}
+      {showPages && projectId && (
+        <PageLinksPanel
+          projectId={projectId}
+          currentPageId={pageId}
+          onPageSwitch={(pid, ptitle) => {
+            setShowPages(false);
+            onPageSwitch?.(pid, ptitle);
+          }}
+          onClose={() => setShowPages(false)}
+        />
+      )}
     </div>
   );
 }
