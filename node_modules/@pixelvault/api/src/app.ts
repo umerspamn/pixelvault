@@ -6,6 +6,7 @@ import { requestId } from './middleware/requestId.middleware.js';
 import { errorHandler } from './middleware/errorHandler.middleware.js';
 import { authRoutes } from './routes/auth.routes.js';
 import { pageRoutes } from './routes/pages.routes.js';
+import { tokenRoutes } from './routes/tokens.routes.js';
 
 export function createApp(): express.Application {
   const app = express();
@@ -41,6 +42,7 @@ export function createApp(): express.Application {
   console.log('[app] mounting auth routes');
   app.use('/auth', authRoutes);
   app.use('/pages', pageRoutes);
+  app.use('/tokens', tokenRoutes);
   console.log('[app] auth routes mounted');
 
   app.use(errorHandler);
